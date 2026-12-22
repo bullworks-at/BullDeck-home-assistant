@@ -12,7 +12,7 @@ Tasten aus Home-Assistant-Dashboards. Kennung `com.github.bullworks-at.homeassis
 ## Funktion
 
 - `HaClient`: WebSocket `/api/websocket`, auth mit langlebigem Token, Neuverbindung (5 s … 60 s), `subscribe_entities` nur für Entitäten auf Tasten (komprimiertes Format a/c/r), `call_service`.
-- Einstellungsseite ↔ Plugin per `sendToPlugin`/`sendToPropertyInspector`: `status`, `connect` (url, token), `dashboards` (`lovelace/dashboards/list`, braucht Admin; dazu Standard-Dashboard), `views` (`lovelace/config` → `Dashboards.Parse`; Namen aus `get_states`), `select`.
+- Einstellungsseite ↔ Plugin per `sendToPlugin`/`sendToPropertyInspector`: `status`, `connect` (url, token), `dashboards` (`lovelace/dashboards/list`, braucht Admin; dazu Standard-Dashboard), `views` (`lovelace/config` → `Dashboards.Parse`; Namen aus `get_states`), `select`. Auswahl als Baum (Dashboards → Ansichten → Bereiche → Elemente, Ansichten erst beim Aufklappen laden; aktuelle Auswahl aufgeklappt und markiert).
 - `Dashboards.Parse`: views → Bereiche (heading-Karten, Abschnitts- bzw. Kartentitel, sonst „Allgemein“) → Elemente (Karten mit `entity`, Zeilen von entities/glance, verschachtelte Stapel). Element-Id = Pfad in der Ansicht (`s1/c2/c0`).
 - Tasteneinstellungen: `dashboard`, `dashboardTitle`, `view`, `viewTitle`, `area`, `element`, `entity`, `name`, `icon` (z. B. `mdi:lightbulb`), `iconPath` (SVG-Pfad, erst beim Auswählen geholt), `tap` (tap_action der Karte).
 - Beim Verbinden (Start) `Refresh`: jede Taste mit ihrer Karte abgleichen (`Dashboards.Find`: gleicher Platz + gleiche Entität, sonst gleiche Entität irgendwo); Änderungen → `setSettings`; nicht gefunden → „deleted“.

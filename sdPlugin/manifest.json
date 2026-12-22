@@ -1,6 +1,6 @@
 {
   "Name": "Home Assistant Control",
-  "Version": "1.0.0.0",
+  "Version": "1.0.1.0",
   "Author": "bullworks-at",
   "URL": "https://github.com/bullworks-at/BullDeck-home-assistant",
   "Description": "Tasten aus deinen Home-Assistant-Dashboards: Dashboard, Ansicht, Bereich und Knopf oder Anzeige wählen – die Taste bleibt mit der Karte verbunden. Kein offizielles Produkt von Home Assistant. Nur für Windows.",

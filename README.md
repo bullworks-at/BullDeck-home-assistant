@@ -17,7 +17,7 @@ Ein Plugin im **Stream-Deck-Plugin-Format** für [BullDeck](https://github.com/b
 1. In Home Assistant unter **Profil → Sicherheit → Langlebige Zugriffstokens** ein Token erstellen. Für die Liste aller Dashboards muss das Konto **Administrator** sein.
 2. Taste **Home Assistant Control → Knopf / Anzeige** auf ein Deck legen.
 3. In der Detail Konfiguration einmalig **Adresse** (z. B. `https://homeassistant.local:8123`) und **Token** eintragen und **Verbinden**. Das gilt dann für alle Tasten.
-4. Nacheinander wählen: **Dashboard → Ansicht → Bereich → Knopf oder Anzeige**.
+4. Im **Baum** aufklappen: **Dashboard → Ansicht → Bereich** und den **Knopf oder die Anzeige** anklicken. Die aktuelle Auswahl ist aufgeklappt und markiert.
 
 Erst beim Auswählen holt das Plugin Name, Icon und Aktion der Karte und speichert sie bei der Taste.
 
@@ -37,7 +37,9 @@ Die Aktion ist die der Karte: Hat die Karte eine eigene Aktion (z. B. „Pumpe 4
 
 ## Datenschutz und Sicherheit
 
-- Das Plugin spricht **nur mit deinem Home Assistant** – keine Statistik, nichts aus dem Internet.
+Das Plugin **sammelt keine Daten**, enthält keine Statistik oder Telemetrie und schickt **nichts an mich** (den Entwickler, bullworks-at) oder an irgendeinen anderen Web-Dienst. Es verbindet sich ausschließlich mit **dem Home Assistant, dessen Adresse du selbst einträgst**.
+
+- Das Plugin spricht **nur mit dem Home Assistant, dessen Adresse du einträgst** – keine Statistik, nichts aus dem Internet.
 - Es beobachtet nur die Geräte, die auf Tasten liegen.
 - Adresse und Token liegen nur auf diesem PC in `%LOCALAPPDATA%\bullworks-at\HomeAssistantControl\connection.json`, das Token mit Windows verschlüsselt (nur dein Benutzerkonto kann es lesen). Es steht nicht in der `config.json` von BullDeck.
 - Icons kommen von deinem Home Assistant (`mdi:`-Icons). Andere Icon-Sätze (z. B. `phu:`) werden nicht geladen; dann zeigt die Taste ein passendes Ersatz-Icon.

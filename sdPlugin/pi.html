@@ -17,6 +17,17 @@
   .dot.ok { background: #2E7D32; } .dot.bad { background: #C62828; }
   .status span { flex: 1; }
   .msg { color: #C62828; margin-top: 6px; }
+  .tree { border: 1px solid #CDD1D7; border-radius: 6px; background: #fff; max-height: 420px; overflow: auto; padding: 4px 0; }
+  .tree .empty { padding: 6px 10px; color: #9AA0A8; }
+  .node { display: flex; align-items: center; gap: 4px; padding: 3px 8px; cursor: pointer; user-select: none; white-space: nowrap; }
+  .node:hover { background: #F0F3F6; }
+  .node .tw { width: 14px; flex: none; color: #5C6470; font-size: 11px; text-align: center; }
+  .node.leaf .tw::before { content: "•"; color: #9AA0A8; }
+  .node .ent { color: #9AA0A8; font-size: 12px; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; }
+  .node.sel { background: #DCEBF7; font-weight: 600; }
+  .node:focus-visible { outline: 2px solid #56B4E9; outline-offset: -2px; }
+  .kids { display: none; }
+  .open > .kids { display: block; }
   hr { border: none; border-top: 1px solid #E3E6EA; margin: 14px 0; }
   [hidden] { display: none !important; }
 </style>
@@ -44,35 +55,17 @@
 <hr>
 
 <div class="f">
-  <label class="l" for="dashboard">1. Dashboard</label>
-  <select id="dashboard" disabled><option>…</option></select>
-</div>
-<div class="f">
-  <label class="l" for="view">2. Ansicht</label>
-  <select id="view" disabled></select>
-</div>
-<div class="f">
-  <label class="l" for="area">3. Bereich</label>
-  <select id="area" disabled></select>
-</div>
-<div class="f">
-  <label class="l" for="element">4. Knopf oder Anzeige</label>
-  <select id="element" disabled></select>
+  <label class="l" id="treeLabel">Knopf oder Anzeige</label>
+  <div class="tree" id="tree" role="tree" aria-labelledby="treeLabel"><div class="empty">…</div></div>
   <div class="help" id="current"></div>
   <div class="msg" id="pickMsg"></div>
 </div>
 <div class="help">Die Taste bleibt mit der Karte im Dashboard verbunden: Ändern sich dort Name, Icon oder Aktion, übernimmt BullDeck das beim nächsten Start. Ein Anzeigetext in der Haupt Konfiguration ersetzt den Namen aus Home Assistant.</div>
 
 <script>
-let ws, ctx, action, settings = {}, dashboards = [], views = [];
+let ws, ctx, action, settings = {}, dashboards = [];
 const $ = id => document.getElementById(id);
 const toPlugin = p => ws?.readyState === 1 && ws.send(JSON.stringify({ event: "sendToPlugin", action, context: ctx, payload: p }));
-const opt = (v, t) => new Option(t, v);
-function fillSelect(sel, items, value, placeholder) {
-  sel.replaceChildren(opt("", placeholder), ...items.map(([v, t]) => opt(v, t)));
-  sel.disabled = items.length === 0;
-  sel.value = items.some(([v]) => v === value) ? value : "";
-}
 
 // ---------- Verbindung
 function showStatus(s) {
@@ -92,36 +85,86 @@ $("connect").onclick = () => {
   $("token").value = "";
 };
 
-// ---------- Auswahl: Dashboard → Ansicht → Bereich → Element
+// ---------- Auswahl als Baum: Dashboard → Ansicht → Bereich → Knopf oder Anzeige
+const loaded = {};        // Dashboard-Id → Ansichten (vom Plugin)
+const pending = {};       // Dashboard-Id → Knoten, der auf die Ansichten wartet
+function node(label, depth, leaf, extra) {
+  const wrap = document.createElement("div");
+  const row = document.createElement("div");
+  row.className = "node" + (leaf ? " leaf" : "");
+  row.style.paddingLeft = (8 + depth * 16) + "px";
+  row.tabIndex = 0;
+  row.setAttribute("role", "treeitem");
+  const tw = document.createElement("span"); tw.className = "tw"; if (!leaf) tw.textContent = "▶";
+  const t = document.createElement("span"); t.textContent = label;
+  row.append(tw, t);
+  if (extra) { const e = document.createElement("span"); e.className = "ent"; e.textContent = extra; row.append(e); }
+  const kids = document.createElement("div"); kids.className = "kids"; kids.setAttribute("role", "group");
+  wrap.append(row, kids);
+  wrap.row = row; wrap.kids = kids; wrap.tw = tw;
+  if (!leaf) row.setAttribute("aria-expanded", "false");
+  return wrap;
+}
+function setOpen(w, open) {
+  w.classList.toggle("open", open);
+  w.tw.textContent = open ? "▼" : "▶";
+  w.row.setAttribute("aria-expanded", String(open));
+}
+function toggle(w, onOpen) {
+  const open = !w.classList.contains("open");
+  setOpen(w, open);
+  if (open && onOpen) onOpen();
+}
+function keyNav(row, act) {
+  row.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } });
+}
 function showDashboards() {
-  fillSelect($("dashboard"), dashboards.map(d => [d.id, d.title]), settings.element ? (settings.dashboard ?? "") : null, "– Dashboard wählen –");
-  if (settings.element && $("dashboard").value === (settings.dashboard ?? "")) toPlugin({ cmd: "views", dashboard: settings.dashboard ?? "" });
+  const tree = $("tree");
+  tree.replaceChildren();
+  if (!dashboards.length) { tree.innerHTML = '<div class="empty">Keine Dashboards gefunden.</div>'; return; }
+  for (const d of dashboards) {
+    const w = node(d.title, 0, false);
+    w.dataset.dash = d.id;
+    const open = () => toggle(w, () => {
+      if (loaded[d.id]) fillDashboard(w, d.id);
+      else { w.kids.innerHTML = '<div class="empty" style="padding-left:32px">wird geladen …</div>'; pending[d.id] = w; toPlugin({ cmd: "views", dashboard: d.id }); }
+    });
+    w.row.onclick = open; keyNav(w.row, open);
+    tree.append(w);
+    // aktuelle Auswahl aufklappen
+    if (settings.element && (settings.dashboard ?? "") === d.id) open();
+  }
 }
-function curView() { return views.find(v => v.key === $("view").value); }
-function curArea() { return curView()?.areas.find(a => a.name === $("area").value); }
-function showViews(keep) {
-  fillSelect($("view"), views.map(v => [v.key, v.title]), keep ? settings.view : null, "– Ansicht wählen –");
-  showAreas(keep);
+function fillDashboard(w, dashId) {
+  w.kids.replaceChildren();
+  for (const v of loaded[dashId]) {
+    const vw = node(v.title, 1, false);
+    const vo = () => toggle(vw); vw.row.onclick = vo; keyNav(vw.row, vo);
+    for (const a of v.areas) {
+      const aw = node(a.name, 2, false);
+      const ao = () => toggle(aw); aw.row.onclick = ao; keyNav(aw.row, ao);
+      for (const it of a.items) {
+        const iw = node(it.name, 3, true, it.entity);
+        iw.row.dataset.key = dashId + "|" + v.key + "|" + it.id;
+        const pick = () => select(dashId, v.key, it.id, iw.row);
+        iw.row.onclick = pick; keyNav(iw.row, pick);
+        aw.kids.append(iw);
+        if (isCurrent(dashId, v.key, it.id)) { iw.row.classList.add("sel"); setOpen(vw, true); setOpen(aw, true); setTimeout(() => iw.row.scrollIntoView({ block: "nearest" }), 0); }
+      }
+      vw.kids.append(aw);
+    }
+    w.kids.append(vw);
+  }
 }
-function showAreas(keep) {
-  const v = curView();
-  fillSelect($("area"), (v?.areas || []).map(a => [a.name, a.name]), keep ? settings.area : null, "– Bereich wählen –");
-  showElements(keep);
-}
-function showElements(keep) {
-  const a = curArea();
-  fillSelect($("element"), (a?.items || []).map(i => [i.id, i.name]), keep ? settings.element : null, "– Knopf oder Anzeige wählen –");
-}
-$("dashboard").onchange = () => { views = []; showViews(false); if ($("dashboard").selectedIndex > 0) toPlugin({ cmd: "views", dashboard: $("dashboard").value }); };
-$("view").onchange = () => showAreas(false);
-$("area").onchange = () => showElements(false);
-$("element").onchange = () => {
-  if (!$("element").value) return;
+const isCurrent = (d, v, id) => settings.element === id && (settings.dashboard ?? "") === d && settings.view === v;
+function select(dashId, viewKey, id, row) {
+  document.querySelectorAll(".node.sel").forEach(n => n.classList.remove("sel"));
+  row.classList.add("sel");
   $("pickMsg").textContent = "";
   $("current").textContent = "Wird übernommen …";
-  const d = dashboards.find(x => x.id === $("dashboard").value);
-  toPlugin({ cmd: "select", dashboard: $("dashboard").value, dashboardTitle: d?.title || "", view: $("view").value, element: $("element").value });
-};
+  const d = dashboards.find(x => x.id === dashId);
+  toPlugin({ cmd: "select", dashboard: dashId, dashboardTitle: d?.title || "", view: viewKey, element: id });
+}
 function showCurrent() {
   $("current").textContent = settings.element
     ? `Auf der Taste: ${settings.dashboardTitle || "Dashboard"} › ${settings.viewTitle || settings.view} › ${settings.area} › ${settings.name || settings.entity}`
@@ -143,9 +186,13 @@ function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionIn
     if (m.event !== "sendToPropertyInspector") return;
     const p = m.payload || {};
     if (p.status) showStatus(p.status);
-    if (p.error) { ($("connBox").hidden ? $("pickMsg") : $("connMsg")).textContent = p.error; if ($("current").textContent.startsWith("Wird")) showCurrent(); }
+    if (p.error) {
+      ($("connBox").hidden ? $("pickMsg") : $("connMsg")).textContent = p.error;
+      if ($("current").textContent.startsWith("Wird")) showCurrent();
+      for (const id in pending) { pending[id].kids.innerHTML = '<div class="empty" style="padding-left:32px">' + p.error.replace(/</g, "&lt;") + '</div>'; delete pending[id]; }
+    }
     if (p.dashboards) { dashboards = p.dashboards; showDashboards(); }
-    if (p.views) { views = p.views; showViews(settings.element && (p.dashboard ?? "") === (settings.dashboard ?? "")); }
+    if (p.views) { const id = p.dashboard ?? ""; loaded[id] = p.views; if (pending[id]) { fillDashboard(pending[id], id); delete pending[id]; } }
     if (p.settings) { settings = p.settings; showCurrent(); }
   };
 }

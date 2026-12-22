@@ -13,7 +13,7 @@ A plugin in **Stream Deck plugin format** for [BullDeck](https://github.com/bull
 1. In Home Assistant create a token under **Profile → Security → Long-lived access tokens**. Listing all dashboards requires an **administrator** account.
 2. Put **Home Assistant Control → Knopf / Anzeige** on a deck.
 3. In the detail configuration enter **address** and **token** once and click **Verbinden** (connect). This applies to all keys.
-4. Choose **dashboard → view → section → button or sensor**. Name, icon and action of the card are fetched and stored only at that moment.
+4. Expand the **tree** (dashboard → view → section) and click the **button or sensor**. Name, icon and action of the card are fetched and stored only at that moment.
 
 ## What the key shows
 
@@ -26,7 +26,9 @@ At every BullDeck start the plugin compares each key with its card and updates n
 
 ## Privacy
 
-Talks only to your Home Assistant – no telemetry, nothing loaded from the internet. Only entities on keys are subscribed. Address and token are stored on this PC only (`%LOCALAPPDATA%\bullworks-at\HomeAssistantControl\connection.json`, token encrypted with Windows DPAPI). Icons come from your Home Assistant (`mdi:`); other icon sets (e.g. `phu:`) are not loaded and a fallback icon is shown.
+The plugin **collects no data**, contains no statistics or telemetry and sends **nothing to me** (the developer, bullworks-at) or to any other web service. It connects only to **the Home Assistant whose address you enter yourself**.
+
+Talks only to the Home Assistant whose address you enter – no telemetry, nothing loaded from the internet. Only entities on keys are subscribed. Address and token are stored on this PC only (`%LOCALAPPDATA%\bullworks-at\HomeAssistantControl\connection.json`, token encrypted with Windows DPAPI). Icons come from your Home Assistant (`mdi:`); other icon sets (e.g. `phu:`) are not loaded and a fallback icon is shown.
 
 Requirements: Windows 10/11, .NET 10 runtime or later. Log: `%LOCALAPPDATA%\bullworks-at\HomeAssistantControl\home-assistant-control.log`.
 
