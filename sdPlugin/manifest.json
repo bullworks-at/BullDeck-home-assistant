@@ -1,0 +1,20 @@
+{
+  "Name": "Home Assistant Control",
+  "Version": "1.0.0.0",
+  "Author": "bullworks-at",
+  "URL": "https://github.com/bullworks-at/BullDeck-home-assistant",
+  "Description": "Tasten aus deinen Home-Assistant-Dashboards: Dashboard, Ansicht, Bereich und Knopf oder Anzeige wählen – die Taste bleibt mit der Karte verbunden. Kein offizielles Produkt von Home Assistant. Nur für Windows.",
+  "Icon": "imgs/plugin",
+  "Category": "Home Assistant Control",
+  "CategoryIcon": "imgs/plugin",
+  "CodePath": "HomeAssistantControl.exe",
+  "PropertyInspectorPath": "pi.html",
+  "SDKVersion": 2,
+  "Software": { "MinimumVersion": "6.4" },
+  "OS": [ { "Platform": "windows", "MinimumVersion": "10" } ],
+  "Actions": [
+    { "UUID": "com.github.bullworks-at.homeassistantcontrol.entity", "Name": "Knopf / Anzeige", "Icon": "imgs/entity",
+      "Tooltip": "Knopf oder Anzeige aus einem Home-Assistant-Dashboard", "Controllers": [ "Keypad" ],
+      "States": [ { "Image": "imgs/key-entity", "ShowTitle": false } ] }
+  ]
+}

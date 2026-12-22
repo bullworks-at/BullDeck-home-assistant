@@ -1,0 +1,38 @@
+# Baut das Plugin, sobald push.bat ein Release veröffentlicht, und hängt die .streamDeckPlugin-Datei an.
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release-Tag, an das die Datei angehängt wird (z. B. 1.0.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Tests
+        run: dotnet test tests/HomeAssistantControl.Tests/HomeAssistantControl.Tests.csproj
+
+      - name: Plugin bauen
+        shell: pwsh
+        run: ./pack.ps1
+
+      - name: An das Release hängen
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: gh release upload "$env:TAG" (Get-ChildItem out/*.streamDeckPlugin).FullName --clobber

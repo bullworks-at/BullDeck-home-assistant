@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; padding: 14px 22px; background: transparent; color: #1D2025; font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  .f { margin-bottom: 12px; }
+  label.l { display: block; margin-bottom: 5px; color: #1D2025; font-weight: 600; font-size: 14px; }
+  select, input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #CDD1D7; border-radius: 6px; background: #fff; color: #1D2025; font: inherit; }
+  select:disabled { color: #9AA0A8; background: #F4F5F7; }
+  button { padding: 5px 12px; border: 1px solid #CDD1D7; border-radius: 6px; background: #fff; color: #1D2025; font: inherit; cursor: pointer; }
+  button.primary { background: #1E5A96; border-color: #1E5A96; color: #fff; }
+  .help { color: #5C6470; font-size: 14px; margin-top: 4px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .status { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid #CDD1D7; border-radius: 6px; background: #F4F5F7; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #9AA0A8; flex: none; }
+  .dot.ok { background: #2E7D32; } .dot.bad { background: #C62828; }
+  .status span { flex: 1; }
+  .msg { color: #C62828; margin-top: 6px; }
+  hr { border: none; border-top: 1px solid #E3E6EA; margin: 14px 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="f">
+  <label class="l">Home Assistant</label>
+  <div class="status"><div class="dot" id="dot"></div><span id="statusText">Verbindung wird geprüft …</span><button type="button" id="editConn">Ändern</button></div>
+</div>
+<div id="connBox" hidden>
+  <div class="f">
+    <label class="l" for="url">Adresse</label>
+    <input id="url" placeholder="z. B. https://homeassistant.local:8123">
+  </div>
+  <div class="f">
+    <label class="l" for="token">Langlebiges Zugriffstoken</label>
+    <input id="token" type="password" autocomplete="off" placeholder="leer lassen, um das gespeicherte zu behalten">
+    <div class="help">In Home Assistant: Profil → Sicherheit → Langlebige Zugriffstokens. Für die Liste aller Dashboards muss das Konto Administrator sein. Das Token wird nur auf diesem PC gespeichert (verschlüsselt) und gilt für alle Tasten.</div>
+  </div>
+  <div class="row"><button type="button" class="primary" id="connect">Verbinden</button></div>
+  <div class="msg" id="connMsg"></div>
+</div>
+
+<hr>
+
+<div class="f">
+  <label class="l" for="dashboard">1. Dashboard</label>
+  <select id="dashboard" disabled><option>…</option></select>
+</div>
+<div class="f">
+  <label class="l" for="view">2. Ansicht</label>
+  <select id="view" disabled></select>
+</div>
+<div class="f">
+  <label class="l" for="area">3. Bereich</label>
+  <select id="area" disabled></select>
+</div>
+<div class="f">
+  <label class="l" for="element">4. Knopf oder Anzeige</label>
+  <select id="element" disabled></select>
+  <div class="help" id="current"></div>
+  <div class="msg" id="pickMsg"></div>
+</div>
+<div class="help">Die Taste bleibt mit der Karte im Dashboard verbunden: Ändern sich dort Name, Icon oder Aktion, übernimmt BullDeck das beim nächsten Start. Ein Anzeigetext in der Haupt Konfiguration ersetzt den Namen aus Home Assistant.</div>
+
+<script>
+let ws, ctx, action, settings = {}, dashboards = [], views = [];
+const $ = id => document.getElementById(id);
+const toPlugin = p => ws?.readyState === 1 && ws.send(JSON.stringify({ event: "sendToPlugin", action, context: ctx, payload: p }));
+const opt = (v, t) => new Option(t, v);
+function fillSelect(sel, items, value, placeholder) {
+  sel.replaceChildren(opt("", placeholder), ...items.map(([v, t]) => opt(v, t)));
+  sel.disabled = items.length === 0;
+  sel.value = items.some(([v]) => v === value) ? value : "";
+}
+
+// ---------- Verbindung
+function showStatus(s) {
+  $("dot").className = "dot " + (s.connected ? "ok" : s.hasToken ? "bad" : "");
+  $("statusText").textContent = s.connected ? "Verbunden mit " + s.url
+    : !s.hasToken ? "Noch nicht eingerichtet"
+    : s.error ? s.error + " (" + s.url + ")" : "not connected (" + s.url + ")";
+  $("url").value = $("url").value || s.url || "";
+  $("connBox").hidden = s.connected && !$("connBox").dataset.open;
+  if (s.connected && dashboards.length === 0) toPlugin({ cmd: "dashboards" });
+}
+$("editConn").onclick = () => { $("connBox").dataset.open = "1"; $("connBox").hidden = false; };
+$("connect").onclick = () => {
+  $("connMsg").textContent = ""; $("statusText").textContent = "Verbinde …";
+  delete $("connBox").dataset.open;
+  toPlugin({ cmd: "connect", url: $("url").value.trim(), token: $("token").value.trim() });
+  $("token").value = "";
+};
+
+// ---------- Auswahl: Dashboard → Ansicht → Bereich → Element
+function showDashboards() {
+  fillSelect($("dashboard"), dashboards.map(d => [d.id, d.title]), settings.element ? (settings.dashboard ?? "") : null, "– Dashboard wählen –");
+  if (settings.element && $("dashboard").value === (settings.dashboard ?? "")) toPlugin({ cmd: "views", dashboard: settings.dashboard ?? "" });
+}
+function curView() { return views.find(v => v.key === $("view").value); }
+function curArea() { return curView()?.areas.find(a => a.name === $("area").value); }
+function showViews(keep) {
+  fillSelect($("view"), views.map(v => [v.key, v.title]), keep ? settings.view : null, "– Ansicht wählen –");
+  showAreas(keep);
+}
+function showAreas(keep) {
+  const v = curView();
+  fillSelect($("area"), (v?.areas || []).map(a => [a.name, a.name]), keep ? settings.area : null, "– Bereich wählen –");
+  showElements(keep);
+}
+function showElements(keep) {
+  const a = curArea();
+  fillSelect($("element"), (a?.items || []).map(i => [i.id, i.name]), keep ? settings.element : null, "– Knopf oder Anzeige wählen –");
+}
+$("dashboard").onchange = () => { views = []; showViews(false); if ($("dashboard").selectedIndex > 0) toPlugin({ cmd: "views", dashboard: $("dashboard").value }); };
+$("view").onchange = () => showAreas(false);
+$("area").onchange = () => showElements(false);
+$("element").onchange = () => {
+  if (!$("element").value) return;
+  $("pickMsg").textContent = "";
+  $("current").textContent = "Wird übernommen …";
+  const d = dashboards.find(x => x.id === $("dashboard").value);
+  toPlugin({ cmd: "select", dashboard: $("dashboard").value, dashboardTitle: d?.title || "", view: $("view").value, element: $("element").value });
+};
+function showCurrent() {
+  $("current").textContent = settings.element
+    ? `Auf der Taste: ${settings.dashboardTitle || "Dashboard"} › ${settings.viewTitle || settings.view} › ${settings.area} › ${settings.name || settings.entity}`
+    : "Noch nichts gewählt.";
+}
+
+// Wird von BullDeck aufgerufen (Stream-Deck-Schnittstelle)
+function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionInfo) {
+  ctx = uuid;
+  const a = JSON.parse(actionInfo);
+  action = a.action;
+  settings = a.payload.settings || {};
+  showCurrent();
+  ws = new WebSocket("ws://127.0.0.1:" + port);
+  ws.onopen = () => { ws.send(JSON.stringify({ event: registerEvent, uuid })); toPlugin({ cmd: "status" }); };
+  ws.onmessage = ev => {
+    const m = JSON.parse(ev.data);
+    if (m.event === "didReceiveSettings") { settings = m.payload.settings || {}; showCurrent(); return; }
+    if (m.event !== "sendToPropertyInspector") return;
+    const p = m.payload || {};
+    if (p.status) showStatus(p.status);
+    if (p.error) { ($("connBox").hidden ? $("pickMsg") : $("connMsg")).textContent = p.error; if ($("current").textContent.startsWith("Wird")) showCurrent(); }
+    if (p.dashboards) { dashboards = p.dashboards; showDashboards(); }
+    if (p.views) { views = p.views; showViews(settings.element && (p.dashboard ?? "") === (settings.dashboard ?? "")); }
+    if (p.settings) { settings = p.settings; showCurrent(); }
+  };
+}
+</script>
+</body>
+</html>

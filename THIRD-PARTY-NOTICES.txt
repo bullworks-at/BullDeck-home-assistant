@@ -1,0 +1,10 @@
+Fremdmaterial in Home Assistant Control
+=======================================
+
+Material Design Icons (Pictogrammers, https://pictogrammers.com)
+- Einige Ersatz-Icons (src/Icons.cs, Plugin- und Tastenbild „home-automation“) stammen aus
+  Material Design Icons 7.4.47 (@mdi/js) und stehen unter der Apache License 2.0
+  (https://www.apache.org/licenses/LICENSE-2.0).
+- Alle anderen Icons lädt das Plugin zur Laufzeit von deinem eigenen Home Assistant; sie werden nicht mitgeliefert.
+
+„Home Assistant“ ist ein Projekt der Open Home Foundation. Dieses Plugin ist kein offizielles Produkt von Home Assistant.
