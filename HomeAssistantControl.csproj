@@ -7,7 +7,7 @@
     <AssemblyName>HomeAssistantControl</AssemblyName>
     <RootNamespace>HomeAssistantControl</RootNamespace>
     <StartupObject>HomeAssistantControl.HaPlugin</StartupObject>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <InvariantGlobalization>true</InvariantGlobalization>
     <RollForward>Major</RollForward>
